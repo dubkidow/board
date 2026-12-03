@@ -415,6 +415,7 @@
     border-radius: 4px; padding: 0 6px; line-height: 1.4;
   }
   .col-menu-btn:hover { background: rgba(255,255,255,.25); }
+  .col-add-top-btn { font-size: 18px; font-weight: 600; margin-left: auto; }
 
   .col-body {
     background: var(--col-bg);
@@ -3235,7 +3236,18 @@ function renderColumn(board, col) {
     openColumnMenu(board, col, menuBtn);
   });
 
-  head.append(title, count, menuBtn);
+  // + im Kopf: neue Aufgabe oben in der Spalte anlegen
+  const addTopBtn = document.createElement("button");
+  addTopBtn.className = "col-menu-btn col-add-top-btn";
+  addTopBtn.textContent = "+";
+  addTopBtn.title = "Neue Aufgabe oben hinzufügen";
+  addTopBtn.addEventListener("mousedown", e => e.stopPropagation());
+  addTopBtn.addEventListener("click", e => {
+    e.stopPropagation();
+    showAddTaskInputTop(board, col);
+  });
+
+  head.append(title, count, addTopBtn, menuBtn);
 
   // Spalten-Drag
   head.addEventListener("dragstart", e => {
@@ -3514,6 +3526,43 @@ function showAddTaskInput(board, col, foot, addBtn, body) {
     } else {
       render();
     }
+  };
+  ta.addEventListener("keydown", e => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); commit(true); }
+    if (e.key === "Escape") { done = true; render(); }
+  });
+  ta.addEventListener("blur", () => commit(false));
+}
+
+// Eingabefeld ganz oben in der Spalte; neue Aufgabe landet als erste Karte
+function showAddTaskInputTop(board, col) {
+  const colEl = boardEl.querySelector(`[data-col-id="${col.id}"]`);
+  if (!colEl) return;
+  const body = colEl.querySelector(".col-body");
+  const existing = body.querySelector(".add-task-input");
+  if (existing) { existing.focus(); return; }
+  const ta = document.createElement("textarea");
+  ta.className = "add-task-input";
+  ta.rows = 2;
+  ta.placeholder = "Titel der Aufgabe…";
+  body.insertBefore(ta, body.firstChild);
+  body.scrollTop = 0;
+  ta.focus();
+
+  let done = false;
+  const commit = (keepOpen) => {
+    if (done) return;
+    done = true;
+    const v = ta.value.trim();
+    if (v) {
+      col.tasks.unshift({
+        id: uid(), title: v, description: "",
+        comments: [], pinned: false, createdAt: Date.now()
+      });
+      save();
+    }
+    render();
+    if (keepOpen && v) showAddTaskInputTop(board, col);
   };
   ta.addEventListener("keydown", e => {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); commit(true); }
@@ -5199,6 +5248,10 @@ importFile.addEventListener("change", () => {
 /* ================= Was ist neu? ================= */
 
 const CHANGELOG = [
+  { version: 23, date: "03.12.2026", title: "Aufgaben oben hinzufügen", items: [
+    "+ Im Kopf jeder Spalte gibt es jetzt ein Plus: Damit legst du eine neue Aufgabe direkt oben in der Spalte an – kein Herunterscrollen mehr bei langen Spalten.",
+    "Enter speichert und öffnet gleich das nächste Feld, Shift+Enter macht einen Zeilenumbruch, Esc bricht ab. „+ Aufgabe hinzufügen“ unten bleibt wie gewohnt."
+  ]},
   { version: 22, date: "09.11.2026", title: "Aufgaben abhaken", items: [
     "○ Jede Karte hat links vor dem Titel einen Kreis: ein Klick hakt die Aufgabe ab – sie wird durchgestrichen und bleibt an ihrem Platz. Nochmal klicken macht sie wieder offen.",
     "Abgehakte Aufgaben gelten nicht mehr als überfällig und erscheinen im Kalender durchgestrichen.",
